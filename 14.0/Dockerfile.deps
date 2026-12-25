@@ -2,7 +2,8 @@
 #
 # 来源：docker_odoo 14.0/Dockerfile 精简版
 #   - 去掉官方 odoo .deb（Installed-Size ≈ 759MB）；测试用 HGERP_dev 仓库的 odoo14-server 源码运行（流水线检出）
-#   - 保留：官方镜像的全部系统依赖 + Odoo 14 .deb 的 Depends（python3-* 等）+ wkhtmltox + node/rtlcss + pgdg postgresql-client 14
+#   - 保留：官方镜像的全部系统依赖 + Odoo 14 .deb 的 Depends（python3-* 等）+ wkhtmltox + node/rtlcss
+#   - 加装：pgdg postgresql-14 服务端 + postgresql-client-14；pip 升级 23.3.1（bundle 进基础镜像，系统镜像不再需要 apt）
 #   - 已修：buster 官方源 404 → archive.debian.org；buster-pgdg → apt-archive.postgresql.org
 #
 # 用途：ACR 个人版（代码源 = hgerp-ci-images 的镜像构建另有；本文件在 hoeel7759/docker_odoo 14 分支）
@@ -18,6 +19,9 @@ SHELL ["/bin/bash", "-xo", "pipefail", "-c"]
 
 # Generate locale C.UTF-8 for postgres and general locale data
 ENV LANG C.UTF-8
+
+# 禁止 apt 安装包时自动启动服务（postgresql-14 postinst）
+RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d
 
 # buster 已 EOL：官方源已下架 buster → 切 archive.debian.org，并关闭 Release 过期检查
 RUN printf 'deb http://archive.debian.org/debian buster main\ndeb http://archive.debian.org/debian-security buster/updates main\n' > /etc/apt/sources.list \
@@ -98,7 +102,7 @@ RUN apt-get update && \
 RUN echo 'deb http://apt-archive.postgresql.org/pub/repos/apt buster-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
     && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --batch --yes --dearmor -o /etc/apt/trusted.gpg.d/pgdg.gpg \
     && apt-get update  \
-    && apt-get install --no-install-recommends -y postgresql-client \
+    && apt-get install --no-install-recommends -y postgresql-14 postgresql-client-14 \
     && rm -f /etc/apt/sources.list.d/pgdg.list \
     && rm -rf /var/lib/apt/lists/*
 
@@ -106,3 +110,9 @@ RUN echo 'deb http://apt-archive.postgresql.org/pub/repos/apt buster-pgdg main' 
 RUN npm install -g rtlcss
 
 # 本镜像不含官方 odoo 包；运行测试时使用 HGERP_dev 仓库的 odoo14-server 源码（python3 odoo14-server/odoo-bin）
+
+# 升级 pip 到 23.3.1（buster 自带 18.1 在构建环境解析 pypi 索引拿不到候选）
+RUN curl -fsSL -o /tmp/pip-23.3.1-py3-none-any.whl \
+        https://mirrors.aliyun.com/pypi/packages/47/6a/453160888fab7c6a432a6e25f8afe6256d0d9f2cbd25971021da6491d899/pip-23.3.1-py3-none-any.whl \
+    && pip3 install --no-cache-dir --no-index /tmp/pip-23.3.1-py3-none-any.whl \
+    && rm -f /tmp/pip-23.3.1-py3-none-any.whl
