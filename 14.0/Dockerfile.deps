@@ -3,7 +3,8 @@
 # 来源：docker_odoo 14.0/Dockerfile 精简版
 #   - 去掉官方 odoo .deb（Installed-Size ≈ 759MB）；测试用 HGERP_dev 仓库的 odoo14-server 源码运行（流水线检出）
 #   - 保留：官方镜像的全部系统依赖 + Odoo 14 .deb 的 Depends（python3-* 等）+ wkhtmltox + node/rtlcss
-#   - 加装 git：云效 Flow 在自定义容器（runsOn.container）里克隆代码（CloneRepolist 步骤）需要 git，否则 spawn git ENOENT
+#   - 加装 git（>=2.29）：云效 Flow 在自定义容器里克隆代码需要 git；buster 自带 git 2.20 不支持 Codeup 内网代理要求的 git protocol v2，
+#     改从 buster-backports 归档源安装 git 2.30.2（协议 v2 默认启用，不再回退外网 host）
 #   - 加装：pgdg postgresql-14 服务端 + postgresql-client-14；pip 升级 23.3.1（bundle 进基础镜像，系统镜像不再需要 apt）
 #   - 已修：buster 官方源 404 → archive.debian.org；buster-pgdg → apt-archive.postgresql.org
 #
@@ -35,7 +36,6 @@ RUN apt-get update && \
         curl \
         dirmngr \
         fonts-noto-cjk \
-        git \
         gnupg \
         libssl-dev \
         node-less \
@@ -58,6 +58,14 @@ RUN apt-get update && \
     && echo 'ea8277df4297afc507c61122f3c349af142f31e5 wkhtmltox.deb' | sha1sum -c - \
     && apt-get install -y --no-install-recommends ./wkhtmltox.deb \
     && rm -rf /var/lib/apt/lists/* wkhtmltox.deb
+
+# git >= 2.29：Codeup 内网代理要求 git protocol v2（buster 自带 git 2.20 会被拒 → 回退外网 host）；buster-backports 归档源提供 git 2.30.2
+RUN echo 'deb http://archive.debian.org/debian buster-backports main' > /etc/apt/sources.list.d/buster-backports.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends -t buster-backports git \
+    && rm -f /etc/apt/sources.list.d/buster-backports.list \
+    && rm -rf /var/lib/apt/lists/* \
+    && git --version
 
 # Odoo 14 运行依赖（来自官方 odoo_14.0.20231205_all.deb 的 Depends，去掉 odoo 包本身）
 RUN apt-get update && \
