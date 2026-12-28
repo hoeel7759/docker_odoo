@@ -3,6 +3,7 @@
 # 来源：docker_odoo 14.0/Dockerfile 精简版
 #   - 去掉官方 odoo .deb（Installed-Size ≈ 759MB）；测试用 HGERP_dev 仓库的 odoo14-server 源码运行（流水线检出）
 #   - 保留：官方镜像的全部系统依赖 + Odoo 14 .deb 的 Depends（python3-* 等）+ wkhtmltox + node/rtlcss
+#   - 加装 git：云效 Flow 在自定义容器（runsOn.container）里克隆代码（CloneRepolist 步骤）需要 git，否则 spawn git ENOENT
 #   - 加装：pgdg postgresql-14 服务端 + postgresql-client-14；pip 升级 23.3.1（bundle 进基础镜像，系统镜像不再需要 apt）
 #   - 已修：buster 官方源 404 → archive.debian.org；buster-pgdg → apt-archive.postgresql.org
 #
@@ -34,6 +35,7 @@ RUN apt-get update && \
         curl \
         dirmngr \
         fonts-noto-cjk \
+        git \
         gnupg \
         libssl-dev \
         node-less \
